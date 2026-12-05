@@ -18,7 +18,7 @@ jobs:
 
       - name: Extract source ZIP
         run: |
-          unzip -q NachoNotch-touch-and-white-icons-test.zip -d source
+          unzip -q NachoNotch-android14-dim-zero-test.zip -d source
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
