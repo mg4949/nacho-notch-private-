@@ -123,8 +123,8 @@ class TopOverlay(context: Context) : BaseOverlay(context, backgroundColor = Colo
                 val lightStatusBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                 appearanceField.setInt(
                     insetsFlagsObject,
-                    if (forceLightIcons) currentAppearance or lightStatusBars
-                    else currentAppearance and lightStatusBars.inv()
+                    if (forceLightIcons) currentAppearance and lightStatusBars.inv()
+                    else currentAppearance or lightStatusBars
                 )
             } catch (_: ReflectiveOperationException) {
                 // Keep the overlay functional if an OEM changes the hidden fields.
