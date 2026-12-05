@@ -18,7 +18,7 @@ jobs:
 
       - name: Extract source ZIP
         run: |
-          unzip -q NachoNotch-no-dim-test.zip -d source
+          unzip -q NachoNotch-no-dim-test-fixed.zip -d source
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
