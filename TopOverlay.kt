@@ -55,8 +55,8 @@ class TopOverlay(context: Context) : BaseOverlay(context, backgroundColor = Colo
     }
 
     // Keep the status-bar overlay from receiving touches while Force Light is enabled.
-    // Android 12+ rejects some touches passing through fully opaque untrusted overlays,
-    // so cap the overlay window opacity below the default 0.8 obscuring threshold.
+    // Do not use FLAG_DIM_BEHIND: its system dim layer caused rejected touches on
+    // the affected Android 14 device.
     override fun update() {
         if (context.prefManager.forceLightStatusBarIcons) {
             params.flags = params.flags or FLAG_NOT_TOUCHABLE or FLAG_NOT_TOUCH_MODAL
@@ -99,19 +99,39 @@ class TopOverlay(context: Context) : BaseOverlay(context, backgroundColor = Colo
 
     private fun WindowManager.LayoutParams.updateLightIconsState() {
         val forceLightIcons = context.prefManager.forceLightStatusBarIcons
-        // Do not use FLAG_DIM_BEHIND: on some Android 14/OEM builds its system dim
-        // layer can cause touches outside this status-bar overlay to be rejected.
-        // Keep the overlay non-modal while Force Light is enabled.
+
+        // Preserve the tested touch-through behavior without FLAG_DIM_BEHIND.
         flags = if (forceLightIcons) {
             flags or FLAG_NOT_TOUCH_MODAL
         } else {
             flags and FLAG_NOT_TOUCH_MODAL.inv()
         }
 
-        // The public WindowInsetsController API also marks this window as
-        // controlling system-bar appearance. Writing insetsFlags.appearance
-        // alone is insufficient because it does not set that control flag.
-        // The controller is available after this View has been attached.
+        // Match the original implementation: set the status-bar appearance on
+        // this overlay's LayoutParams. This hidden field is accessed reflectively
+        // because it is not part of the public SDK API.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val insetsFlagsField = WindowManager.LayoutParams::class.java
+                    .getDeclaredField("insetsFlags")
+                    .apply { isAccessible = true }
+                val insetsFlagsObject = insetsFlagsField.get(this)
+                val appearanceField = insetsFlagsObject.javaClass
+                    .getDeclaredField("appearance")
+                    .apply { isAccessible = true }
+                val currentAppearance = appearanceField.getInt(insetsFlagsObject)
+                val lightStatusBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                appearanceField.setInt(
+                    insetsFlagsObject,
+                    if (forceLightIcons) currentAppearance or lightStatusBars
+                    else currentAppearance and lightStatusBars.inv()
+                )
+            } catch (_: ReflectiveOperationException) {
+                // Keep the overlay functional if an OEM changes the hidden fields.
+            } catch (_: SecurityException) {
+                // Keep the overlay functional if reflective access is restricted.
+            }
+        }
 
         dimAmount = 0f
     }
